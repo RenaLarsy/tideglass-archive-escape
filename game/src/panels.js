@@ -1,8 +1,10 @@
 // panels.js — close-up overlays that sit over the room without hiding it:
-// the keypad safe, the door's three symbol dials, the note and the chart.
+// the keypad safe, the door's three symbol dials, the note, the chart, the
+// discovery journal (J), and the win panel with its S/A/B/C escape grade.
 // Each panel exports its button rectangles so main.js can route clicks.
 
 import { DIAL_SYMBOLS } from "./data.js";
+import { escapeGrade } from "./puzzles.js";
 import { drawSymbol } from "./room.js";
 
 function rr(c, x, y, w, h, r) {
@@ -125,23 +127,60 @@ export function drawChartPanel(c, state) {
   } else {
     text(c, "a pale stretch of line begs for blue glass…", x + w / 2, y + 318, 16, "#6b6248", "center", "400");
   }
+  text(c, `tide shells found: ${state.shells.length} of 5 · journal: press J`, x + w / 2, y + h - 28, 13.5, "#9db3ad", "center", "400");
+  return buttons;
+}
+
+// The discovery journal: every find logged in order, shells included.
+export function drawJournalPanel(c, state) {
+  const x = 330, y = 92, w = 620, h = 472;
+  const buttons = [panelShell(c, x, y, w, h, "KEEPER'S JOURNAL")];
+  rr(c, x + 34, y + 66, w - 68, h - 118, 8);
+  c.fillStyle = "#efe3c2"; c.fill();
+  c.strokeStyle = "rgba(107,98,72,.35)"; c.lineWidth = 1;
+  const lines = state.journal.slice(-11);
+  lines.forEach((line, i) => {
+    const ly = y + 96 + i * 31;
+    text(c, `${i + 1}.`, x + 58, ly, 13.5, "#8a6d2f", "left", "800");
+    // wrap long entries onto a second line by hand at ~62 chars
+    if (line.length > 62) {
+      const cut = line.lastIndexOf(" ", 62);
+      text(c, line.slice(0, cut), x + 84, ly - 8, 13.5, "#3a3428", "left", "600");
+      text(c, line.slice(cut + 1), x + 84, ly + 9, 13.5, "#3a3428", "left", "600");
+    } else {
+      text(c, line, x + 84, ly, 13.5, "#3a3428", "left", "600");
+    }
+    c.beginPath(); c.moveTo(x + 48, ly + 15); c.lineTo(x + w - 48, ly + 15); c.stroke();
+  });
+  text(c, `shells ${state.shells.length}/5 · moves ${state.moves} · hints ${state.hintsUsed} · J or ✕ to close`,
+    x + w / 2, y + h - 26, 13.5, "#9db3ad", "center", "400");
   return buttons;
 }
 
 export function drawWinOverlay(c, state) {
-  const secs = Math.floor(((state.finishedAt ?? state.startedAt) - state.startedAt) / 1000);
+  const { grade, score, secs } = escapeGrade(state);
   const clock = `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s`;
-  rr(c, 340, 190, 600, 300, 18);
-  c.fillStyle = "rgba(10,26,24,.94)"; c.fill();
+  rr(c, 300, 150, 680, 384, 18);
+  c.fillStyle = "rgba(10,26,24,.95)"; c.fill();
   c.strokeStyle = "#ffd76a"; c.lineWidth = 3; c.stroke();
-  drawSymbol(c, "wave", 540, 252, 52, "#57e6d9");
-  drawSymbol(c, "moon", 640, 252, 52, "#f0d492");
-  drawSymbol(c, "star", 740, 252, 52, "#ffd76a");
-  text(c, "YOU ESCAPED THE ARCHIVE", 640, 318, 30, "#ffe9b0", "center", "800");
-  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 640, 362, 18, "#e8dcc0", "center", "600");
-  text(c, "Wave, moon, star — the room's story, told in order.", 640, 398, 16, "#9db3ad", "center", "400");
-  rr(c, 520, 424, 240, 46, 10);
+  drawSymbol(c, "wave", 500, 208, 48, "#57e6d9");
+  drawSymbol(c, "moon", 640, 208, 48, "#f0d492");
+  drawSymbol(c, "star", 780, 208, 48, "#ffd76a");
+  text(c, "YOU ESCAPED THE ARCHIVE", 640, 262, 29, "#ffe9b0", "center", "800");
+  // the grade, big: S/A/B/C from time, moves, hints and shells
+  c.fillStyle = grade === "S" ? "#ffd76a" : grade === "A" ? "#7fd8a9" : "#e8dcc0";
+  c.beginPath(); c.arc(452, 356, 52, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "#7a4a12"; c.lineWidth = 3; c.stroke();
+  text(c, grade, 452, 360, 62, "#3a2a08", "center", "800");
+  text(c, "ESCAPE GRADE", 452, 426, 13, "#9db3ad", "center", "800");
+  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 700, 322, 18, "#e8dcc0", "center", "600");
+  text(c, `score ${score} — fast, clean, shell-rich escapes grade S`, 700, 350, 14.5, "#9db3ad", "center", "400");
+  for (let i = 0; i < 5; i++) {
+    drawSymbol(c, "shell", 596 + i * 52, 392, 38, i < state.shells.length ? "#f4d9a0" : "rgba(157,179,173,.30)");
+  }
+  text(c, `tide shells ${state.shells.length} of 5`, 700, 426, 15, "#f0d492", "center", "700");
+  rr(c, 520, 462, 240, 46, 10);
   c.fillStyle = "#2e6f4e"; c.fill(); c.strokeStyle = "#7fd8a9"; c.lineWidth = 2; c.stroke();
-  text(c, "PLAY AGAIN (R)", 640, 448, 17, "#eafff2", "center", "800");
-  return [{ id: "restart", x: 520, y: 424, w: 240, h: 46 }];
+  text(c, "PLAY AGAIN (R)", 640, 486, 17, "#eafff2", "center", "800");
+  return [{ id: "restart", x: 520, y: 462, w: 240, h: 46 }];
 }
