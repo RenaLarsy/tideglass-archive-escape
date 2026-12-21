@@ -1,5 +1,6 @@
-// audio.js — small WebAudio voices: clicks with weight, locks that answer.
-// No audio files; every sound is a few oscillators shaped by an envelope.
+// audio.js — small WebAudio voices: clicks with weight, locks that answer,
+// a bright chime for a found tide shell. No audio files; every sound is a
+// few oscillators shaped by an envelope.
 
 let ctx = null;
 
@@ -28,6 +29,7 @@ function tone(freq, at, dur, type = "sine", gain = 0.12) {
 
 export function clickSound() { tone(620, 0, 0.07, "triangle", 0.06); }
 export function pickupSound() { tone(523, 0, 0.12, "triangle", 0.1); tone(784, 0.07, 0.16, "triangle", 0.1); }
+export function shellSound() { tone(1318, 0, 0.14, "sine", 0.09); tone(1760, 0.08, 0.2, "sine", 0.08); }
 export function dialSound(step = 0) { tone(300 + step * 60, 0, 0.08, "square", 0.045); }
 export function keypadSound(n) { tone(440 + n * 40, 0, 0.09, "sine", 0.09); }
 export function errorSound() { tone(148, 0, 0.22, "sawtooth", 0.07); tone(139, 0.1, 0.26, "sawtooth", 0.07); }
