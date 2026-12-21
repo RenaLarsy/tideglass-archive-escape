@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Tideglass Archive — an escape room</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1418; }
+  #room { position: fixed; inset: 0; margin: auto; display: block; touch-action: none; cursor: pointer;
+          width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="room" aria-label="The Tideglass Archive escape room: click objects in the room, use inventory items, open three locks and escape"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

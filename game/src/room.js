@@ -1,0 +1,425 @@
+// room.js — draws the whole archive in one frame: walls, window rain, chart,
+// clock, shelves, the three locks, and the inventory shelf along the bottom.
+// Everything is vector shapes on canvas; no image files, no network.
+
+import { DIAL_SYMBOLS, HOTSPOTS, ITEMS } from "./data.js";
+import { hintReady, objectiveFor } from "./puzzles.js";
+
+const INK = "#e8dcc0", DIM = "#9db3ad", BRASS = "#d9a441", TEAL = "#17333a";
+
+function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function box(c, x, y, w, h, fill, stroke) {
+  c.fillStyle = fill; c.fillRect(x, y, w, h);
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.strokeRect(x, y, w, h); }
+}
+function text(c, s, x, y, size, color = INK, align = "left", weight = "600") {
+  c.fillStyle = color;
+  c.font = `${weight} ${size}px Georgia, 'Times New Roman', serif`;
+  c.textAlign = align; c.textBaseline = "middle";
+  c.fillText(s, x, y);
+}
+function plaque(c, s, x, y, w) {
+  rr(c, x, y, w, 24, 6); c.fillStyle = "rgba(8,20,24,.82)"; c.fill();
+  c.strokeStyle = "rgba(217,164,65,.55)"; c.lineWidth = 1; c.stroke();
+  text(c, s, x + w / 2, y + 13, 13, "#f0d492", "center", "700");
+}
+
+export function drawSymbol(c, name, x, y, s, color = BRASS) {
+  c.strokeStyle = color; c.fillStyle = color; c.lineWidth = Math.max(2, s / 9);
+  c.lineCap = "round";
+  if (name === "wave") {
+    for (const dy of [-s * 0.22, s * 0.22]) {
+      c.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const px = x - s / 2 + (i / 24) * s;
+        const py = y + dy + Math.sin((i / 24) * Math.PI * 2) * s * 0.14;
+        i ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.stroke();
+    }
+  } else if (name === "moon") {
+    c.beginPath(); c.arc(x, y, s * 0.42, Math.PI * 0.35, Math.PI * 1.65); c.stroke();
+    c.beginPath(); c.arc(x + s * 0.22, y, s * 0.34, Math.PI * 1.5, Math.PI * 0.5, true); c.stroke();
+  } else if (name === "star") {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? s * 0.2 : s * 0.48;
+      const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.closePath(); c.fill();
+  } else if (name === "sun") {
+    c.beginPath(); c.arc(x, y, s * 0.26, 0, Math.PI * 2); c.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      c.beginPath();
+      c.moveTo(x + Math.cos(a) * s * 0.36, y + Math.sin(a) * s * 0.36);
+      c.lineTo(x + Math.cos(a) * s * 0.52, y + Math.sin(a) * s * 0.52);
+      c.stroke();
+    }
+  } else if (name === "shell") {
+    c.beginPath(); c.arc(x, y + s * 0.2, s * 0.42, Math.PI, 0); c.stroke();
+    for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      c.beginPath(); c.moveTo(x, y + s * 0.2);
+      c.lineTo(x + Math.sin(a) * s * 0.42, y + s * 0.2 - Math.cos(a) * s * 0.42); c.stroke();
+    }
+  } else { // key
+    c.beginPath(); c.arc(x - s * 0.24, y, s * 0.24, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * 0.48, y);
+    c.moveTo(x + s * 0.34, y); c.lineTo(x + s * 0.34, y + s * 0.24);
+    c.moveTo(x + s * 0.48, y); c.lineTo(x + s * 0.48, y + s * 0.3); c.stroke();
+  }
+}
+
+function drawWallsAndFloor(c, t) {
+  const g = c.createLinearGradient(0, 0, 0, 720);
+  g.addColorStop(0, "#0d2229"); g.addColorStop(1, "#071418");
+  c.fillStyle = g; c.fillRect(0, 0, 1280, 720);
+  // back wall with wainscot and wallpaper diamonds
+  box(c, 150, 58, 980, 472, "#1d3a3a");
+  c.save(); c.beginPath(); c.rect(150, 58, 980, 330); c.clip();
+  c.strokeStyle = "rgba(232,220,192,.07)"; c.lineWidth = 1;
+  for (let x = 120; x < 1180; x += 46) for (let y = 40; y < 400; y += 46) {
+    c.beginPath(); c.moveTo(x, y + 14); c.lineTo(x + 14, y); c.lineTo(x + 28, y + 14); c.lineTo(x + 14, y + 28); c.closePath(); c.stroke();
+  }
+  c.restore();
+  box(c, 150, 388, 980, 142, "#14302f");
+  box(c, 150, 384, 980, 8, "#2c4a42");
+  // side walls in perspective
+  c.fillStyle = "#122b2e";
+  c.beginPath(); c.moveTo(0, 58); c.lineTo(150, 58); c.lineTo(150, 530); c.lineTo(0, 636); c.closePath(); c.fill();
+  c.fillStyle = "#0f262a";
+  c.beginPath(); c.moveTo(1280, 58); c.lineTo(1130, 58); c.lineTo(1130, 530); c.lineTo(1280, 636); c.closePath(); c.fill();
+  // floorboards converging
+  c.fillStyle = "#3a2a1c";
+  c.beginPath(); c.moveTo(0, 636); c.lineTo(150, 530); c.lineTo(1130, 530); c.lineTo(1280, 636); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = 2;
+  for (let i = 0; i <= 12; i++) {
+    const bx = 150 + i * (980 / 12), fx = i * (1280 / 12);
+    c.beginPath(); c.moveTo(bx, 530); c.lineTo(fx, 636); c.stroke();
+  }
+  for (const y of [556, 586, 614]) { c.beginPath(); c.moveTo(0, y + 14); c.lineTo(1280, y + 14); c.stroke(); }
+  // lamplight pool + drifting dust
+  const lamp = c.createRadialGradient(782, 340, 30, 782, 340, 460);
+  lamp.addColorStop(0, "rgba(255,190,90,.20)"); lamp.addColorStop(1, "rgba(255,190,90,0)");
+  c.fillStyle = lamp; c.fillRect(300, 58, 980, 578);
+  c.fillStyle = "rgba(240,220,170,.35)";
+  for (let i = 0; i < 26; i++) {
+    const x = 220 + ((i * 173 + t * 0.008 * (1 + (i % 5))) % 880);
+    const y = 110 + ((i * 97 + Math.sin(t / 900 + i) * 14) % 420);
+    c.fillRect(x, y, 2, 2);
+  }
+}
+
+function drawWindow(c, t) {
+  box(c, 228, 104, 196, 232, "#0b1e2e", "#5a4326");
+  const sky = c.createLinearGradient(0, 104, 0, 336);
+  sky.addColorStop(0, "#12314a"); sky.addColorStop(1, "#1d4a5a");
+  c.fillStyle = sky; c.fillRect(238, 114, 176, 212);
+  c.fillStyle = "#e9e2c8"; c.beginPath(); c.arc(372, 152, 24, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#12314a"; c.beginPath(); c.arc(386, 144, 21, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#0a2432";
+  c.beginPath(); c.moveTo(238, 300);
+  for (let x = 238; x <= 414; x += 22) c.lineTo(x, 292 + Math.sin(x / 18 + t / 500) * 7);
+  c.lineTo(414, 326); c.lineTo(238, 326); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(190,220,235,.55)"; c.lineWidth = 1.4;
+  for (let i = 0; i < 34; i++) {
+    const x = 244 + ((i * 53) % 164);
+    const y = 118 + ((i * 71 + t * 0.22) % 200);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y + 13); c.stroke();
+  }
+  box(c, 320, 104, 10, 232, "#5a4326"); box(c, 228, 212, 196, 10, "#5a4326");
+  box(c, 218, 330, 216, 14, "#6b4f2c");
+}
+
+function drawChart(c, state, t) {
+  box(c, 500, 96, 212, 218, "#e6d9b8", "#7a5c30");
+  box(c, 510, 106, 192, 198, "#efe3c2");
+  text(c, "TIDE CHART", 606, 128, 21, "#274b4a", "center", "800");
+  text(c, "the river, hour by hour", 606, 150, 12, "#6b6248", "center", "400");
+  c.strokeStyle = "#2e6f73"; c.lineWidth = 3; c.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const x = 524 + i * 4.1;
+    const y = 216 + Math.sin(i / 5.2) * 34;
+    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  }
+  c.stroke();
+  drawSymbol(c, "wave", 540, 282, 26, "#2e6f73");
+  drawSymbol(c, "moon", 656, 180, 30, "#8a6d2f");
+  if (state.flags.chartRevealed) {
+    const glow = 0.75 + Math.sin(t / 300) * 0.25;
+    c.save(); c.shadowColor = "#57e6d9"; c.shadowBlur = 16;
+    text(c, "4 · 1 · 9 · 2", 624, 282, 30, `rgba(10,120,115,${glow})`, "center", "800");
+    c.restore();
+    plaque(c, "CLUE IN PLAIN SIGHT", 516, 322, 180);
+  } else {
+    text(c, "· · · ·", 606, 282, 24, "rgba(107,98,72,.5)", "center", "800");
+  }
+}
+
+function drawClockAndShelves(c, state, t) {
+  // clock
+  c.fillStyle = "#4a3420"; c.beginPath(); c.arc(784, 150, 50, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#efe3c2"; c.beginPath(); c.arc(784, 150, 42, 0, Math.PI * 2); c.fill();
+  drawSymbol(c, "star", 784, 122, 20, state.flags.clockWound ? "#c9862b" : "#b8a67e");
+  const wob = state.flags.clockWound ? Math.sin(t / 500) * 0.5 : 0;
+  c.strokeStyle = "#274b4a"; c.lineWidth = 4; c.lineCap = "round";
+  const ha = state.flags.clockWound ? -Math.PI / 2 : 2.4;
+  c.beginPath(); c.moveTo(784, 150); c.lineTo(784 + Math.cos(ha) * 26, 150 + Math.sin(ha) * 26); c.stroke();
+  c.lineWidth = 3;
+  const ma = state.flags.clockWound ? -Math.PI / 2 + wob * 0.1 : 0.7;
+  c.beginPath(); c.moveTo(784, 150); c.lineTo(784 + Math.cos(ma) * 36, 150 + Math.sin(ma) * 36); c.stroke();
+  box(c, 772, 196, 24, 24, "#2c2c2c", BRASS); // square winding socket
+  plaque(c, state.flags.clockWound ? "CLOCK WOUND ★" : "STOPPED CLOCK", 716, 226, 136);
+  // shelves with ledgers; three spines carry the door's symbols
+  box(c, 856, 104, 168, 268, "#3d2b18", "#241708");
+  const spineCols = ["#7a3b2e", "#2e5a6b", "#6b5a2e", "#44583a", "#5a3a5e", "#7a5c30", "#31456b", "#6e2f3a"];
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const y = 122 + shelf * 84;
+    box(c, 864, y + 62, 152, 8, "#5a4326");
+    for (let i = 0; i < 8; i++) {
+      const bw = 14 + ((i * 7 + shelf * 3) % 6);
+      box(c, 868 + i * 18, y + 62 - (46 + ((i + shelf) % 3) * 6), bw, 46 + ((i + shelf) % 3) * 6, spineCols[(i + shelf * 3) % 8]);
+    }
+  }
+  drawSymbol(c, "wave", 892, 150, 20, "#e8dcc0");
+  drawSymbol(c, "moon", 946, 234, 20, "#e8dcc0");
+  drawSymbol(c, "star", 892, 318, 20, "#e8dcc0");
+}
+
+function drawSafe(c, state) {
+  box(c, 196, 392, 176, 162, "#26343a", "#0d161a");
+  box(c, 208, 404, 152, 138, state.flags.safeOpen ? "#101c20" : "#2f424a", "#57666c");
+  if (state.flags.safeOpen) {
+    text(c, "OPEN", 284, 448, 24, "#7fd8c9", "center", "800");
+    text(c, "crank + medal taken", 284, 482, 13, DIM, "center", "400");
+  } else {
+    // keypad grid on the safe door
+    for (let r = 0; r < 4; r++) for (let col = 0; col < 3; col++) {
+      const x = 238 + col * 34, y = 420 + r * 26;
+      rr(c, x, y, 26, 20, 4); c.fillStyle = "#16242a"; c.fill();
+      c.strokeStyle = "rgba(217,164,65,.6)"; c.stroke();
+      text(c, String(r * 3 + col + 1 > 9 ? (col === 1 ? "0" : "·") : r * 3 + col + 1), x + 13, y + 11, 12, INK, "center", "700");
+    }
+    c.fillStyle = "#57e6d9"; c.beginPath(); c.arc(226, 420, 5, 0, Math.PI * 2); c.fill();
+  }
+  plaque(c, "LOCK 2 · KEYPAD SAFE", 196, 560, 176);
+}
+
+function drawDesk(c, state, t) {
+  box(c, 452, 452, 330, 18, "#6b4f2c");
+  box(c, 466, 470, 302, 86, "#4a3420");
+  box(c, 480, 556, 22, 40, "#33240f"); box(c, 732, 556, 22, 40, "#33240f");
+  // drawer, sliding out once unlocked
+  const out = state.flags.drawerOpen ? 34 : 0;
+  box(c, 520, 482 + out * 0.4, 200, 58, state.flags.drawerOpen ? "#7a5c30" : "#5a4326", "#2c1e0c");
+  if (state.flags.drawerOpen) {
+    box(c, 532, 474 + out * 0.4, 176, 20, "#efe3c2");
+    text(c, "lens + note taken", 620, 485 + out * 0.4, 13, "#6b6248", "center", "700");
+  }
+  c.fillStyle = BRASS; c.beginPath(); c.arc(620, 512 + out * 0.4, 9, 0, Math.PI * 2); c.fill();
+  box(c, 616, 512 + out * 0.4, 8, 14, "#8a6d2f");
+  plaque(c, state.flags.drawerOpen ? "LOCK 1 · DRAWER OPEN" : "LOCK 1 · LOCKED DRAWER", 566, 416, 224);
+  // papers, inkwell, lamp
+  box(c, 486, 430, 74, 24, "#e6d9b8"); box(c, 492, 424, 74, 24, "#efe3c2");
+  text(c, "tides…", 529, 437, 12, "#6b6248", "center", "400");
+  const flick = Math.sin(t / 90) * 2 + Math.sin(t / 37) * 1.2;
+  box(c, 772, 392, 10, 60, "#2c2c2c");
+  c.fillStyle = "#ffb84d";
+  c.beginPath(); c.ellipse(777, 372 + flick * 0.3, 13, 22 + flick, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#fff0c0";
+  c.beginPath(); c.ellipse(777, 378, 6, 12, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = "rgba(217,164,65,.8)"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(752, 396); c.lineTo(762, 348); c.lineTo(792, 348); c.lineTo(802, 396); c.stroke();
+}
+
+function drawDoor(c, state, t) {
+  const open = state.flags.escaped;
+  box(c, 1046, 96, 176, 452, "#241708");
+  if (open) {
+    const g = c.createLinearGradient(1056, 106, 1212, 548);
+    g.addColorStop(0, "#ffe9b0"); g.addColorStop(1, "#ffb84d");
+    c.fillStyle = g; c.fillRect(1056, 106, 156, 442);
+    text(c, "MORNING", 1134, 250, 26, "#7a4a12", "center", "800");
+    c.fillStyle = "#5a4326";
+    c.beginPath(); c.moveTo(1056, 106); c.lineTo(1006, 140); c.lineTo(1006, 548); c.lineTo(1056, 548); c.closePath(); c.fill();
+  } else {
+    box(c, 1056, 106, 156, 442, "#4a3420", "#241708");
+    for (const x of [1082, 1118, 1154, 1190]) box(c, x, 106, 4, 442, "rgba(0,0,0,.35)");
+    box(c, 1056, 196, 156, 16, "#33240f"); box(c, 1056, 428, 156, 16, "#33240f");
+    // three symbol dials on the door itself
+    state.dials.forEach((d, i) => {
+      const x = 1092 + i * 44, y = 300;
+      c.fillStyle = "#16242a"; c.beginPath(); c.arc(x, y, 20, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = BRASS; c.lineWidth = 2.5; c.stroke();
+      drawSymbol(c, DIAL_SYMBOLS[d], x, y, 26);
+    });
+    text(c, "WAVE · MOON · STAR ?", 1134, 262, 13, "rgba(232,220,192,.75)", "center", "700");
+    // lever
+    c.strokeStyle = BRASS; c.lineWidth = 6; c.lineCap = "round";
+    c.beginPath(); c.moveTo(1134, 386); c.lineTo(1166, 348); c.stroke();
+    c.fillStyle = "#a83a2e"; c.beginPath(); c.arc(1168, 346, 11, 0, Math.PI * 2); c.fill();
+  }
+  plaque(c, open ? "ESCAPED!" : "LOCK 3 · DIAL DOOR", 1046, 556, 176);
+}
+
+function drawFloorProps(c, state, t) {
+  // rug, corner lifted once the magnet is found
+  c.fillStyle = "#5e2f35";
+  c.beginPath(); c.moveTo(540, 548); c.lineTo(856, 548); c.lineTo(896, 628); c.lineTo(500, 628); c.closePath(); c.fill();
+  c.strokeStyle = "#d9a441"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(556, 560); c.lineTo(842, 560); c.lineTo(872, 616); c.lineTo(528, 616); c.closePath(); c.stroke();
+  drawSymbol(c, "wave", 698, 588, 64, "rgba(232,220,192,.5)");
+  if (state.flags.rugLifted) {
+    c.fillStyle = "#7a4048";
+    c.beginPath(); c.moveTo(500, 628); c.lineTo(586, 628); c.lineTo(540, 566); c.closePath(); c.fill();
+  }
+  // floor grate with a brass glint
+  box(c, 372, 548, 104, 72, "#141e22", "#3d4a4f");
+  for (let i = 0; i < 5; i++) box(c, 384 + i * 18, 556, 8, 56, "#2c3a40");
+  if (!state.inventory.includes("key")) {
+    const glint = 0.5 + Math.sin(t / 280) * 0.5;
+    c.fillStyle = `rgba(255,210,90,${0.35 + glint * 0.6})`;
+    c.beginPath(); c.arc(424, 592, 6, 0, Math.PI * 2); c.fill();
+    plaque(c, "SOMETHING GLINTS", 356, 518, 136);
+  }
+  // tea crates
+  box(c, 884, 452, 140, 108, "#5a4326", "#33240f");
+  box(c, 900, 416, 108, 44, "#6b4f2c", "#33240f");
+  text(c, "TEA", 954, 494, 22, "rgba(232,220,192,.65)", "center", "800");
+  text(c, "EST. 1891", 954, 522, 12, "rgba(232,220,192,.5)", "center", "700");
+  // puddle with a moon reflection
+  c.fillStyle = "rgba(90,160,180,.20)";
+  c.beginPath(); c.ellipse(300, 606, 86, 16, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "rgba(233,226,200,.5)";
+  c.beginPath(); c.ellipse(330, 604, 16, 4, 0, 0, Math.PI * 2); c.fill();
+}
+
+export function drawItemIcon(c, item, x, y, s) {
+  if (item === "magnet") {
+    c.strokeStyle = "#c8452c"; c.lineWidth = s * 0.24; c.lineCap = "butt";
+    c.beginPath(); c.arc(x, y - s * 0.05, s * 0.34, Math.PI, 0); c.stroke();
+    c.strokeStyle = "#e8dcc0";
+    c.beginPath(); c.moveTo(x - s * 0.34, y - s * 0.05); c.lineTo(x - s * 0.34, y + s * 0.34);
+    c.moveTo(x + s * 0.34, y - s * 0.05); c.lineTo(x + s * 0.34, y + s * 0.34); c.stroke();
+  } else if (item === "key") {
+    drawSymbol(c, "key", x, y, s * 1.15, BRASS);
+  } else if (item === "lens") {
+    c.strokeStyle = BRASS; c.lineWidth = 4;
+    c.beginPath(); c.arc(x - s * 0.12, y - s * 0.12, s * 0.34, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "rgba(87,230,217,.30)";
+    c.beginPath(); c.arc(x - s * 0.12, y - s * 0.12, s * 0.32, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x + s * 0.14, y + s * 0.14); c.lineTo(x + s * 0.42, y + s * 0.42); c.stroke();
+  } else if (item === "note") {
+    box(c, x - s * 0.3, y - s * 0.4, s * 0.6, s * 0.8, "#efe3c2", "#b8a67e");
+    c.strokeStyle = "#6b6248"; c.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x - s * 0.2, y - s * 0.18 + i * s * 0.2); c.lineTo(x + s * 0.2, y - s * 0.18 + i * s * 0.2); c.stroke(); }
+  } else if (item === "crank") {
+    c.strokeStyle = "#b8c4c9"; c.lineWidth = 6; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x - s * 0.36, y + s * 0.3); c.lineTo(x - s * 0.36, y - s * 0.2);
+    c.lineTo(x + s * 0.2, y - s * 0.2); c.lineTo(x + s * 0.2, y + s * 0.18); c.stroke();
+    box(c, x + s * 0.08, y + s * 0.14, s * 0.24, s * 0.24, "#8a6d2f");
+  } else if (item === "medallion") {
+    c.fillStyle = "#c9862b"; c.beginPath(); c.arc(x, y, s * 0.42, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#7a4a12"; c.lineWidth = 2; c.stroke();
+    drawSymbol(c, "moon", x, y - s * 0.08, s * 0.5, "#5a3408");
+    drawSymbol(c, "wave", x, y + s * 0.26, s * 0.44, "#5a3408");
+  }
+}
+
+function drawHud(c, state, now) {
+  box(c, 0, 0, 1280, 58, "rgba(6,16,20,.92)");
+  text(c, "THE TIDEGLASS ARCHIVE", 22, 30, 24, "#f0d492", "left", "800");
+  text(c, "one room · three locks", 356, 31, 14, DIM, "left", "400");
+  const locks = [
+    ["1 DRAWER", state.flags.drawerOpen],
+    ["2 KEYPAD", state.flags.safeOpen],
+    ["3 DIALS", state.flags.escaped],
+  ];
+  locks.forEach(([label, done], i) => {
+    const x = 792 + i * 118;
+    rr(c, x, 12, 108, 34, 8);
+    c.fillStyle = done ? "rgba(46,125,90,.85)" : "rgba(38,52,58,.9)"; c.fill();
+    c.strokeStyle = done ? "#7fd8a9" : "rgba(217,164,65,.6)"; c.stroke();
+    text(c, (done ? "✓ " : "▣ ") + label, x + 54, 30, 14, INK, "center", "800");
+  });
+  const secs = Math.floor(((state.finishedAt ?? now) - state.startedAt) / 1000);
+  const clock = `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+  text(c, clock, 1258, 30, 20, INK, "right", "800");
+}
+
+function drawInventory(c, state, now) {
+  box(c, 0, 636, 1280, 84, "rgba(6,16,20,.94)");
+  box(c, 0, 636, 1280, 2, "rgba(217,164,65,.5)");
+  text(c, "INVENTORY", 22, 656, 13, BRASS, "left", "800");
+  text(c, state.selected ? `in hand: ${ITEMS[state.selected].name} — click where to use it` : "click an item to hold it · keys 1–6",
+    22, 682, 13, DIM, "left", "400");
+  const slots = 6;
+  for (let i = 0; i < slots; i++) {
+    const x = 330 + i * 92, y = 646;
+    const item = state.inventory[i];
+    rr(c, x, y, 80, 64, 10);
+    c.fillStyle = item && state.selected === item ? "rgba(122,92,48,.95)" : "rgba(28,44,50,.95)";
+    c.fill();
+    c.strokeStyle = item && state.selected === item ? "#ffd76a" : "rgba(157,179,173,.4)";
+    c.lineWidth = item && state.selected === item ? 3 : 1.5; c.stroke();
+    if (item) {
+      drawItemIcon(c, item, x + 40, y + 26, 34);
+      text(c, ITEMS[item].name, x + 40, y + 54, 11.5, INK, "center", "700");
+    } else {
+      text(c, "·", x + 40, y + 32, 20, "rgba(157,179,173,.35)", "center", "400");
+    }
+  }
+  // hint button: only wakes once the room has stalled
+  const ready = hintReady(state, now);
+  rr(c, 918, 646, 150, 64, 10);
+  c.fillStyle = ready ? "rgba(46,111,115,.95)" : "rgba(28,44,50,.8)"; c.fill();
+  c.strokeStyle = ready ? "#57e6d9" : "rgba(157,179,173,.35)"; c.lineWidth = 2; c.stroke();
+  text(c, ready ? "HINT (H)" : "HINT …", 993, 670, 17, ready ? "#eafffb" : DIM, "center", "800");
+  text(c, ready ? "the room offers one" : "after a stall", 993, 694, 11.5, ready ? "#bfe8e2" : DIM, "center", "400");
+  rr(c, 1082, 646, 176, 64, 10);
+  c.fillStyle = "rgba(28,44,50,.95)"; c.fill();
+  c.strokeStyle = "rgba(157,179,173,.4)"; c.stroke();
+  text(c, `moves ${state.moves} · hints ${state.hintsUsed}`, 1170, 670, 14, INK, "center", "700");
+  text(c, "R restart · Esc close", 1170, 694, 11.5, DIM, "center", "400");
+}
+
+function drawMessage(c, state) {
+  rr(c, 150, 584, 980, 46, 10);
+  c.fillStyle = "rgba(6,16,20,.88)"; c.fill();
+  c.strokeStyle = "rgba(217,164,65,.45)"; c.stroke();
+  text(c, "▸ " + objectiveFor(state), 168, 599, 14.5, "#f0d492", "left", "800");
+  text(c, state.message, 168, 619, 14.5, INK, "left", "400");
+}
+
+export function drawRoom(c, state, now, hoverId) {
+  c.save();
+  if (now < state.shakeUntil) c.translate(Math.sin(now / 18) * 5, 0);
+  drawWallsAndFloor(c, now);
+  drawWindow(c, now);
+  drawChart(c, state, now);
+  drawClockAndShelves(c, state, now);
+  drawSafe(c, state);
+  drawDesk(c, state, now);
+  drawDoor(c, state, now);
+  drawFloorProps(c, state, now);
+  if (hoverId && !state.panel) {
+    const h = HOTSPOTS.find((s) => s.id === hoverId);
+    if (h) {
+      c.strokeStyle = "rgba(255,215,106,.9)"; c.lineWidth = 2.5;
+      c.setLineDash([8, 6]); c.strokeRect(h.x, h.y, h.w, h.h); c.setLineDash([]);
+      plaque(c, h.label.toUpperCase(), Math.max(8, Math.min(1120, h.x)), Math.max(64, h.y - 30), Math.min(240, Math.max(130, h.label.length * 9)));
+    }
+  }
+  c.restore();
+  drawHud(c, state, now);
+  drawMessage(c, state);
+  drawInventory(c, state, now);
+}
