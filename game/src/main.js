@@ -1,18 +1,21 @@
 // main.js — input, the frame loop, and screenshot presets.
-// The room is one 1280×720 canvas; clicks land on hotspots, inventory
-// slots, or whichever panel is open. Keyboard mirrors every mouse action.
+// The room is one 1280×720 canvas; clicks land on shell glints, hotspots,
+// inventory slots, or whichever panel is open. Keyboard mirrors the mouse:
+// 1–6 hold items, H hint, J journal, Tab/arrows turn dials, R restart.
 
-import { HOTSPOTS, VIEW } from "./data.js";
+import { HOTSPOTS, SHELLS, VIEW } from "./data.js";
 import {
-  applyHotspot, createState, cycleDial, pressKeypad, pullLever, selectItem, useHint,
+  applyHotspot, collectShell, createState, cycleDial, pressKeypad, pullLever,
+  selectItem, toggleJournal, useHint,
 } from "./puzzles.js";
 import { drawRoom } from "./room.js";
 import {
-  drawChartPanel, drawDialPanel, drawKeypadPanel, drawNotePanel, drawWinOverlay,
+  drawChartPanel, drawDialPanel, drawJournalPanel, drawKeypadPanel,
+  drawNotePanel, drawWinOverlay,
 } from "./panels.js";
 import {
   clickSound, dialSound, doorSound, errorSound, keypadSound, pickupSound,
-  unlockSound, wakeAudio,
+  shellSound, unlockSound, wakeAudio,
 } from "./audio.js";
 
 const canvas = document.getElementById("room");
@@ -26,7 +29,7 @@ let hoverId = null;
 let panelButtons = [];
 
 const SOUNDS = {
-  click: clickSound, pickup: pickupSound, unlock: unlockSound,
+  click: clickSound, pickup: pickupSound, unlock: unlockSound, shell: shellSound,
   error: errorSound, door: doorSound, keypad: () => keypadSound(state.keypadEntry.length),
   dial: () => dialSound(state.dials[state.activeDial]),
 };
@@ -42,6 +45,10 @@ function toRoom(ev) {
 }
 function hit(rects, p) {
   return rects.find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+}
+function shellAt(p) {
+  return SHELLS.find((s) => !state.shells.includes(s.id)
+    && Math.hypot(p.x - s.x, p.y - s.y) <= 24);
 }
 
 function inventorySlotAt(p) {
@@ -71,8 +78,11 @@ function onTap(p) {
     announce();
     return;
   }
-  if (p.x >= 918 && p.x <= 1068 && p.y >= 646 && p.y <= 710) {
+  if (p.x >= 890 && p.x <= 1002 && p.y >= 646 && p.y <= 710) {
     useHint(state, now); play("click"); announce(); return;
+  }
+  if (p.x >= 1012 && p.x <= 1124 && p.y >= 646 && p.y <= 710) {
+    play(toggleJournal(state)); announce(); return;
   }
   const slot = inventorySlotAt(p);
   if (slot >= 0 && state.inventory[slot]) {
@@ -84,6 +94,8 @@ function onTap(p) {
     announce();
     return;
   }
+  const shell = shellAt(p);
+  if (shell) { play(collectShell(state, shell.id)); announce(); return; }
   const spot = hit(HOTSPOTS, p);
   if (spot) { play(applyHotspot(state, spot.id, now)); announce(); }
 }
@@ -105,6 +117,7 @@ window.addEventListener("keydown", (ev) => {
   const key = ev.key;
   if (key === "r" || key === "R") { restart(); return; }
   if (key === "Escape") { state.panel = null; return; }
+  if (key === "j" || key === "J") { play(toggleJournal(state)); announce(); return; }
   if (key === "h" || key === "H") { useHint(state, now); announce(); return; }
   if (state.panel === "keypad") {
     if (/^[0-9]$/.test(key)) play(pressKeypad(state, key, now));
@@ -128,31 +141,41 @@ window.addEventListener("keydown", (ev) => {
   }
 });
 
-// Screenshot presets (?shot=cover|keypad|dials|win): real game states,
+// Screenshot presets (?shot=cover|chart|dials|win): real game states,
 // reached by the same flags play sets, so screenshots show the true game.
+// Cover is the full room mid-game, no panel: drawer open, lens in hand,
+// chart digits glowing, keypad safe waiting, 2 of 5 shells, tide risen.
 function applyShotPreset(name) {
   const now = performance.now();
   const give = (...items) => { state.inventory = items; };
+  const found = (...ids) => {
+    state.shells = ids;
+    for (const id of ids) collectShellLog(id);
+  };
+  function collectShellLog(id) {
+    const shell = SHELLS.find((s) => s.id === id);
+    if (shell) state.journal.push(`A tide shell, hidden in ${shell.where}.`);
+  }
   if (name === "cover") {
     give("magnet", "key", "lens", "note");
-    state.flags.rugLifted = true;
-    state.flags.drawerOpen = true;
-    state.flags.chartRevealed = true;
+    Object.assign(state.flags, { rugLifted: true, drawerOpen: true, chartRevealed: true });
     state.stage = 4;
     state.selected = "lens";
-    state.panel = "keypad";
-    state.keypadEntry = "419";
     state.moves = 9;
-    state.message = "Through the lens the chart glows 4 · 1 · 9 · 2 — now the keypad safe.";
+    state.startedAt = now - 186000;
+    found("sill", "papers");
+    state.journal.push("Lock 1 open: the drawer held a blue tide lens and a torn note from M.");
+    state.journal.push("Through the lens the tide chart glows 4 · 1 · 9 · 2 — a clue in plain sight.");
+    state.message = "Lock 1 open, chart glowing 4 · 1 · 9 · 2 — the keypad safe is next. Tide rising…";
   } else if (name === "chart") {
     give("magnet", "key", "lens", "note");
-    state.flags.rugLifted = true;
-    state.flags.drawerOpen = true;
-    state.flags.chartRevealed = true;
+    Object.assign(state.flags, { rugLifted: true, drawerOpen: true, chartRevealed: true });
     state.stage = 4;
     state.selected = "lens";
     state.panel = "chart";
     state.moves = 8;
+    state.startedAt = now - 168000;
+    found("sill", "papers", "puddle");
     state.message = "A clue hidden in plain sight: the tide line carries four digits.";
   } else if (name === "dials") {
     give("magnet", "key", "lens", "note", "crank", "medallion");
@@ -165,6 +188,8 @@ function applyShotPreset(name) {
     state.dials = [0, 1, 2];
     state.panel = "dials";
     state.moves = 17;
+    state.startedAt = now - 264000;
+    found("sill", "papers", "puddle", "crate");
     state.message = "Wave from the chart, moon from the medal, star from the clock.";
   } else if (name === "win") {
     give("magnet", "key", "lens", "note", "crank", "medallion");
@@ -177,7 +202,8 @@ function applyShotPreset(name) {
     state.moves = 19;
     state.startedAt = now - 214000;
     state.finishedAt = now;
-    state.message = "Wave, moon, star. The bolts draw back. Morning air!";
+    found("sill", "papers", "puddle", "crate", "shelf");
+    state.message = "Wave, moon, star. The bolts draw back. Morning air — grade S, 5 of 5 shells.";
   }
   state.lastProgressAt = now - 30000; // hint awake in stills, as after a stall
   announce();
@@ -186,8 +212,6 @@ const shot = new URLSearchParams(location.search).get("shot");
 if (shot) applyShotPreset(shot);
 
 function frame(now) {
-  const r = canvas.getBoundingClientRect();
-  const scale = Math.min(r.width / VIEW.width, r.height / VIEW.height);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#0a1418";
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -198,6 +222,7 @@ function frame(now) {
   else if (state.panel === "dials") panelButtons = drawDialPanel(ctx, state);
   else if (state.panel === "note") panelButtons = drawNotePanel(ctx);
   else if (state.panel === "chart") panelButtons = drawChartPanel(ctx, state);
+  else if (state.panel === "journal") panelButtons = drawJournalPanel(ctx, state);
   else if (state.flags.escaped) panelButtons = drawWinOverlay(ctx, state);
   requestAnimationFrame(frame);
 }
