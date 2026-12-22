@@ -30,15 +30,21 @@ discovery in order.
 
 - **3 locks** in one chain: drawer → keypad safe → dial door
 - **6 inventory items**: magnet, brass key, tide lens, torn note, crank, moon medal
-- **11 room hotspots**: window, chart, clock, shelves, door, safe, desk,
-  grate, rug, lamp, crates
+- **12 room hotspots**: window, astrolabe, chart, clock, shelves, door, safe,
+  desk, grate, rug, lamp, crates — the brass astrolabe is optional lore off
+  the lock chain ("the room reads in the order it teaches you"), and Miso the
+  keeper's cat sits out the flood on the tea crates, tail swaying
 - **5 hidden tide shells** glinting in the props (window sill, ledgers,
   desk papers, tea crate, puddle) — optional, but they lift your grade
 - **8 hints**, one per stage, each waking only after a 20-second stall
 - **9 objectives** narrating the chain from shut door to morning air
 - **6 dial symbols** (wave, moon, star, shell, sun, key) = **216 combinations**
 - **Rising water**: the flood sheet over the floorboards climbs with elapsed
-  time and with each lock that falls; the HUD tide meter tracks it
+  time and with each lock that falls, foam bubbles riding its surface; the
+  HUD tide meter tracks it, moonlight shafts pool from the rain window, and
+  the objective bar names the lock you are on (LOCK 1 · DRAWER, then 2, then 3)
+- **Sunrise ending**: escaping opens onto a dawn band — sun over the river
+  hills, birds up, the three dial symbols riding in the sky above your grade
 
 ## Escape grades
 

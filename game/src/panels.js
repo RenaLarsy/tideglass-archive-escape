@@ -74,6 +74,12 @@ export function drawDialPanel(c, state) {
     drawSymbol(c, DIAL_SYMBOLS[d], cx, cy - 8, 78);
     text(c, DIAL_SYMBOLS[d].toUpperCase(), cx, cy + 56, 17, "#f0d492");
     text(c, ["first", "second", "third"][i], cx, cy + 112, 13, "#9db3ad", "center", "400");
+    // order medallion above each dial: the room reads 1, then 2, then 3
+    c.fillStyle = state.activeDial === i ? "#ffd76a" : "#26343a";
+    c.beginPath(); c.arc(cx, cy - 104, 15, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#d9a441"; c.lineWidth = 2; c.stroke();
+    text(c, String(i + 1), cx, cy - 103, 16, state.activeDial === i ? "#3a2a08" : "#f0d492", "center", "800");
+    if (i < 2) text(c, "➜", cx + 110, cy - 104, 18, "#f0d492", "center", "800");
     buttons.push({ id: "dial:" + i, x: cx - 86, y: cy - 86, w: 172, h: 172 });
   });
   const clues = [
@@ -111,6 +117,15 @@ export function drawChartPanel(c, state) {
   const buttons = [panelShell(c, x, y, w, h, "TIDE CHART")];
   rr(c, x + 36, y + 76, w - 72, 280, 8);
   c.fillStyle = "#efe3c2"; c.fill();
+  // hour grid behind the tide line, labelled like a keeper would ink it
+  c.strokeStyle = "rgba(46,111,115,.18)"; c.lineWidth = 1;
+  for (let i = 0; i <= 6; i++) {
+    const gx = x + 66 + i * 76;
+    c.beginPath(); c.moveTo(gx, y + 92); c.lineTo(gx, y + 340); c.stroke();
+    text(c, `${String(i * 4).padStart(2, "0")}:00`, gx, y + 104, 11, "rgba(107,98,72,.8)", "center", "700");
+  }
+  text(c, "high water", x + 120, y + 132, 12.5, "#2e6f73", "center", "700");
+  text(c, "low water — the grate gurgles", x + 330, y + 278, 12.5, "#2e6f73", "center", "700");
   c.strokeStyle = "#2e6f73"; c.lineWidth = 4; c.beginPath();
   for (let i = 0; i <= 60; i++) {
     const px = x + 66 + i * 7.6;
@@ -157,30 +172,79 @@ export function drawJournalPanel(c, state) {
   return buttons;
 }
 
-export function drawWinOverlay(c, state) {
+// Dawn through the opened door: a sunrise band across the win panel — sun
+// climbing over the river hills, rays fanning, birds up, light on the water.
+// The three dial symbols ride in the sky like the story that opened it.
+export function drawSunriseBand(c, now) {
+  const x = 324, y = 168, w = 632, h = 116;
+  c.save();
+  rr(c, x, y, w, h, 12); c.clip();
+  const sky = c.createLinearGradient(0, y, 0, y + h);
+  sky.addColorStop(0, "#2e5a7a"); sky.addColorStop(0.55, "#e8906a");
+  sky.addColorStop(1, "#ffd76a");
+  c.fillStyle = sky; c.fillRect(x, y, w, h);
+  const sx = x + w / 2, sy = y + h - 26 + Math.sin(now / 1600) * 2;
+  c.save(); c.translate(sx, sy);
+  c.fillStyle = "rgba(255,233,176,.35)";
+  for (let i = 0; i < 12; i++) {
+    c.rotate(Math.PI / 6);
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(190, -9); c.lineTo(190, 9); c.closePath(); c.fill();
+  }
+  c.restore();
+  const sun = c.createRadialGradient(sx, sy, 4, sx, sy, 44);
+  sun.addColorStop(0, "#fff6d8"); sun.addColorStop(1, "#ffb84d");
+  c.fillStyle = sun; c.beginPath(); c.arc(sx, sy, 40, 0, Math.PI * 2); c.fill();
+  // river hills, two depths, then the bright water in front
+  c.fillStyle = "#3a5a5e";
+  c.beginPath(); c.moveTo(x, y + h - 34);
+  for (let i = 0; i <= 16; i++) c.lineTo(x + (i / 16) * w, y + h - 40 - Math.sin(i * 1.3) * 12);
+  c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.closePath(); c.fill();
+  c.fillStyle = "#1d3a3a";
+  c.beginPath(); c.moveTo(x, y + h - 14);
+  for (let i = 0; i <= 16; i++) c.lineTo(x + (i / 16) * w, y + h - 16 - Math.sin(i * 2.1 + 2) * 6);
+  c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.closePath(); c.fill();
+  c.fillStyle = "rgba(255,233,176,.8)";
+  for (let i = 0; i < 7; i++) c.fillRect(sx - 34 + (i % 3) * 22, y + h - 12 + i * 1.6, 26 - i * 2, 2);
+  // birds, up with the light
+  c.strokeStyle = "rgba(20,36,44,.85)"; c.lineWidth = 2; c.lineCap = "round";
+  for (const [bx, by, s] of [[x + 62, y + 30, 11], [x + 102, y + 50, 8], [x + w - 62, y + 28, 10], [x + w - 104, y + 50, 7]]) {
+    const flap = Math.sin(now / 260 + bx) * 3;
+    c.beginPath();
+    c.moveTo(bx - s, by + flap); c.quadraticCurveTo(bx - s / 2, by - 4, bx, by);
+    c.quadraticCurveTo(bx + s / 2, by - 4, bx + s, by + flap);
+    c.stroke();
+  }
+  c.restore();
+  rr(c, x, y, w, h, 12);
+  c.strokeStyle = "rgba(255,215,106,.8)"; c.lineWidth = 2; c.stroke();
+}
+
+export function drawWinOverlay(c, state, now = 0) {
   const { grade, score, secs } = escapeGrade(state);
   const clock = `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s`;
   rr(c, 300, 150, 680, 384, 18);
-  c.fillStyle = "rgba(10,26,24,.95)"; c.fill();
+  c.fillStyle = "rgba(10,26,24,.96)"; c.fill();
   c.strokeStyle = "#ffd76a"; c.lineWidth = 3; c.stroke();
-  drawSymbol(c, "wave", 500, 208, 48, "#57e6d9");
-  drawSymbol(c, "moon", 640, 208, 48, "#f0d492");
-  drawSymbol(c, "star", 780, 208, 48, "#ffd76a");
-  text(c, "YOU ESCAPED THE ARCHIVE", 640, 262, 29, "#ffe9b0", "center", "800");
+  drawSunriseBand(c, now);
+  drawSymbol(c, "wave", 452, 214, 40, "#0a4a52");
+  drawSymbol(c, "moon", 640, 196, 38, "#7a4a12");
+  drawSymbol(c, "star", 828, 214, 40, "#7a4a12");
+  text(c, "YOU ESCAPED THE ARCHIVE", 640, 314, 29, "#ffe9b0", "center", "800");
+  text(c, "wave · moon · star — the room read in the order it taught you", 640, 340, 14, "#9db3ad", "center", "400");
   // the grade, big: S/A/B/C from time, moves, hints and shells
   c.fillStyle = grade === "S" ? "#ffd76a" : grade === "A" ? "#7fd8a9" : "#e8dcc0";
-  c.beginPath(); c.arc(452, 356, 52, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(452, 402, 44, 0, Math.PI * 2); c.fill();
   c.strokeStyle = "#7a4a12"; c.lineWidth = 3; c.stroke();
-  text(c, grade, 452, 360, 62, "#3a2a08", "center", "800");
-  text(c, "ESCAPE GRADE", 452, 426, 13, "#9db3ad", "center", "800");
-  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 700, 322, 18, "#e8dcc0", "center", "600");
-  text(c, `score ${score} — fast, clean, shell-rich escapes grade S`, 700, 350, 14.5, "#9db3ad", "center", "400");
+  text(c, grade, 452, 406, 54, "#3a2a08", "center", "800");
+  text(c, "ESCAPE GRADE", 452, 460, 12.5, "#9db3ad", "center", "800");
+  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 712, 378, 18, "#e8dcc0", "center", "600");
+  text(c, `score ${score} — fast, clean, shell-rich escapes grade S`, 712, 404, 14.5, "#9db3ad", "center", "400");
   for (let i = 0; i < 5; i++) {
-    drawSymbol(c, "shell", 596 + i * 52, 392, 38, i < state.shells.length ? "#f4d9a0" : "rgba(157,179,173,.30)");
+    drawSymbol(c, "shell", 608 + i * 52, 436, 36, i < state.shells.length ? "#f4d9a0" : "rgba(157,179,173,.30)");
   }
-  text(c, `tide shells ${state.shells.length} of 5`, 700, 426, 15, "#f0d492", "center", "700");
-  rr(c, 520, 462, 240, 46, 10);
+  text(c, `tide shells ${state.shells.length} of 5`, 712, 462, 14, "#f0d492", "center", "700");
+  rr(c, 520, 478, 240, 44, 10);
   c.fillStyle = "#2e6f4e"; c.fill(); c.strokeStyle = "#7fd8a9"; c.lineWidth = 2; c.stroke();
-  text(c, "PLAY AGAIN (R)", 640, 486, 17, "#eafff2", "center", "800");
-  return [{ id: "restart", x: 520, y: 462, w: 240, h: 46 }];
+  text(c, "PLAY AGAIN (R)", 640, 501, 17, "#eafff2", "center", "800");
+  return [{ id: "restart", x: 520, y: 478, w: 240, h: 44 }];
 }

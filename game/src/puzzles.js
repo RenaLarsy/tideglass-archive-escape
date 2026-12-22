@@ -167,8 +167,14 @@ export function applyHotspot(state, id, now) {
       state.panel = "dials";
       say(state, "The exit door: three symbol dials and a lever. It wants the room's story, in order.");
       return "click";
+    case "astrolabe":
+      // Optional lore, off the lock chain: it teaches the door's principle
+      // (order of discovery) without naming a single symbol.
+      log(state, "astrolabe");
+      say(state, "A brass astrolabe, star pointer aimed at its moon. Beneath, M. scratched: “the room reads in the order it teaches you.”");
+      return "click";
     case "window":
-      say(state, "Rain stipples the glass. The river is up over the towpath — no way out that way.");
+      say(state, "Rain stipples the glass. The river is up over the towpath — no way out that way. Miso the cat watches from the tea crates.");
       return "click";
     case "books":
       say(state, "Ledgers of tides and tea. One spine is stamped with a wave, one with a moon, one with a star.");

@@ -1,7 +1,9 @@
 // room.js — draws the whole archive in one frame: walls with trim, a rain-
-// streaked window, the tide chart, clock, labelled shelves, the three locks,
-// rising flood water over the floorboards, five hidden shell glints, and the
-// inventory shelf along the bottom. All vector shapes; no image files.
+// streaked window spilling moonlight, the tide chart, clock, labelled
+// shelves, a brass astrolabe, the keeper's cat asleep on the tea crates, the
+// three locks, rising flood water foaming over the floorboards, five hidden
+// shell glints, and the inventory shelf along the bottom, all under a soft
+// vignette. All vector shapes; no image files.
 
 import { DIAL_SYMBOLS, HOTSPOTS, ITEMS, SHELLS } from "./data.js";
 import { hintReady, objectiveFor, tideLevel } from "./puzzles.js";
@@ -134,6 +136,39 @@ function drawWallsAndFloor(c, t) {
   }
 }
 
+// Moonlight falls through the rain window in two pale shafts and pools on
+// the floorboards; the shafts breathe very slowly as clouds cross the moon.
+export function drawMoonlight(c, t) {
+  const breathe = 0.75 + Math.sin(t / 2600) * 0.25;
+  c.save();
+  c.globalCompositeOperation = "screen";
+  for (const [x0, x1, lean] of [[252, 318, 150], [338, 404, 196]]) {
+    const g = c.createLinearGradient(x0, 120, x0 + lean, 620);
+    g.addColorStop(0, `rgba(174,216,235,${0.16 * breathe})`);
+    g.addColorStop(1, "rgba(174,216,235,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x0, 122); c.lineTo(x1, 122);
+    c.lineTo(x1 + lean, 624); c.lineTo(x0 + lean - 34, 624);
+    c.closePath(); c.fill();
+  }
+  const pool = c.createRadialGradient(520, 606, 10, 520, 606, 210);
+  pool.addColorStop(0, `rgba(190,224,240,${0.13 * breathe})`);
+  pool.addColorStop(1, "rgba(190,224,240,0)");
+  c.fillStyle = pool;
+  c.beginPath(); c.ellipse(520, 606, 220, 34, 0, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+// A soft vignette darkens the corners so the lit room holds the eye.
+export function drawVignette(c) {
+  const g = c.createRadialGradient(640, 340, 360, 640, 340, 860);
+  g.addColorStop(0, "rgba(2,8,10,0)");
+  g.addColorStop(1, "rgba(2,8,10,.52)");
+  c.fillStyle = g;
+  c.fillRect(0, 58, 1280, 578);
+}
+
 // Rising flood water: a translucent sheet over the floor whose wavy surface
 // climbs as the tide meter fills, with shimmering reflections streaked in it.
 export function drawRisingWater(c, state, t) {
@@ -166,6 +201,16 @@ export function drawRisingWater(c, state, t) {
       c.fillStyle = col + (0.30 - i * 0.045) + ")";
       c.fillRect(cx - w / 2, y, w, 3);
     }
+  }
+  // foam: bubbles ride the surface line, drifting with the current and
+  // popping in and out of sight, denser where the water meets the props
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 97 + t * 0.02 * (1 + (i % 4) * 0.3)) % 1280;
+    const y = surfaceY + Math.sin(x / 46 + t / 420) * 3.2 + 3 + (i % 3) * 4;
+    const pop = 0.5 + Math.sin(t / 480 + i * 1.7) * 0.5;
+    c.strokeStyle = `rgba(220,248,242,${0.25 + pop * 0.45})`;
+    c.lineWidth = 1.3;
+    c.beginPath(); c.arc(x, y, 2 + (i % 3) * 1.4, 0, Math.PI * 2); c.stroke();
   }
 }
 
@@ -343,6 +388,75 @@ function drawDoor(c, state, t) {
   plaque(c, open ? "ESCAPED!" : "LOCK 3 · DIAL DOOR", 1046, 556, 176);
 }
 
+// The keeper's brass astrolabe hangs between window and chart, its inner
+// ring turning almost imperceptibly, star pointer aimed at the moon. Pure
+// lore: clicking it reads the keeper's margin note (see puzzles.js).
+export function drawAstrolabe(c, t) {
+  const cx = 462, cy = 262;
+  c.strokeStyle = "rgba(217,164,65,.85)"; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(cx, 196); c.lineTo(cx, cy - 34); c.stroke();
+  c.beginPath(); c.arc(cx, 202, 7, 0, Math.PI * 2); c.stroke();
+  const halo = c.createRadialGradient(cx, cy, 4, cx, cy, 52);
+  halo.addColorStop(0, "rgba(255,205,110,.20)"); halo.addColorStop(1, "rgba(255,205,110,0)");
+  c.fillStyle = halo; c.beginPath(); c.arc(cx, cy, 52, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = BRASS; c.lineWidth = 4;
+  c.beginPath(); c.arc(cx, cy, 32, 0, Math.PI * 2); c.stroke();
+  c.save(); c.translate(cx, cy); c.rotate(Math.sin(t / 5200) * 0.35);
+  c.lineWidth = 2.4; c.strokeStyle = "#b8c4c9";
+  c.beginPath(); c.ellipse(0, 0, 24, 10, 0.6, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.moveTo(-28, 0); c.lineTo(28, 0); c.stroke();
+  c.restore();
+  drawSymbol(c, "star", cx + 14, cy - 16, 15, "#ffd76a");
+  drawSymbol(c, "moon", cx - 15, cy + 15, 14, "#e8dcc0");
+  c.fillStyle = BRASS; c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2); c.fill();
+  plaque(c, "ASTROLABE", 417, 308, 90);
+}
+
+// Miso, the keeper's cat, sits out the flood on the tea crates: a dark
+// silhouette with lamplight on one edge, tail swaying, eyes blinking slow.
+// She is decoration and company, never a lock — the room is kinder for her.
+export function drawKeeperCat(c, t) {
+  const x = 1004, base = 416;
+  const sway = Math.sin(t / 640) * 9;
+  c.fillStyle = "#10181c";
+  c.strokeStyle = "#10181c"; c.lineCap = "round";
+  // tail, curling round her paws and flicking at the tip
+  c.lineWidth = 9;
+  c.beginPath();
+  c.moveTo(x + 16, base - 6);
+  c.quadraticCurveTo(x + 44, base - 2, x + 40 + sway, base - 26);
+  c.stroke();
+  // haunches and chest
+  c.beginPath(); c.ellipse(x, base - 26, 24, 28, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(x - 4, base - 52, 16, 24, 0, 0, Math.PI * 2); c.fill();
+  // front legs, straight as table legs
+  box(c, x - 14, base - 34, 7, 34, "#10181c");
+  box(c, x - 2, base - 34, 7, 34, "#10181c");
+  // head with two tall ears
+  c.beginPath(); c.arc(x - 4, base - 84, 16, 0, Math.PI * 2); c.fill();
+  for (const dx of [-14, 4]) {
+    c.beginPath();
+    c.moveTo(x + dx, base - 94); c.lineTo(x + dx + 4, base - 114); c.lineTo(x + dx + 11, base - 95);
+    c.closePath(); c.fill();
+  }
+  // lamplight rim on her left side, the side the desk lamp sees
+  c.strokeStyle = "rgba(255,196,96,.75)"; c.lineWidth = 2.2;
+  c.beginPath(); c.arc(x - 4, base - 84, 16, Math.PI * 0.65, Math.PI * 1.35); c.stroke();
+  c.beginPath(); c.ellipse(x, base - 26, 24, 28, 0, Math.PI * 0.7, Math.PI * 1.25); c.stroke();
+  // slow blink: eyes are slits most of the time, round when she watches you
+  const open = (t % 5200) > 700 ? 0.35 : 1;
+  c.fillStyle = "#ffd76a";
+  for (const dx of [-11, 2]) {
+    c.beginPath(); c.ellipse(x + dx, base - 86, 2.6, 3.4 * open, 0, 0, Math.PI * 2); c.fill();
+  }
+  // whiskers catching the light
+  c.strokeStyle = "rgba(232,220,192,.55)"; c.lineWidth = 1.1;
+  for (const dy of [-3, 1]) {
+    c.beginPath(); c.moveTo(x - 16, base - 80 + dy); c.lineTo(x - 30, base - 82 + dy * 2); c.stroke();
+    c.beginPath(); c.moveTo(x + 8, base - 80 + dy); c.lineTo(x + 21, base - 82 + dy * 2); c.stroke();
+  }
+}
+
 function drawFloorProps(c, state, t) {
   // rug, corner lifted once the magnet is found
   c.fillStyle = "#5e2f35";
@@ -518,23 +632,36 @@ function drawMessage(c, state) {
   rr(c, 150, 584, 980, 46, 10);
   c.fillStyle = "rgba(6,16,20,.88)"; c.fill();
   c.strokeStyle = "rgba(217,164,65,.45)"; c.stroke();
-  text(c, "▸ " + objectiveFor(state), 168, 599, 14.5, "#f0d492", "left", "800");
-  text(c, state.message, 168, 619, 14.5, INK, "left", "400");
+  // A brass pill names the lock you are working on, so the objective reads
+  // at a glance even shrunk: LOCK 1, then 2, then 3, then the morning.
+  const stage = state.flags.escaped ? "ESCAPED"
+    : state.flags.safeOpen ? "LOCK 3 · DIALS"
+    : state.flags.drawerOpen ? "LOCK 2 · KEYPAD" : "LOCK 1 · DRAWER";
+  rr(c, 162, 593, 148, 28, 14);
+  c.fillStyle = state.flags.escaped ? "rgba(46,125,90,.9)" : "rgba(122,92,48,.92)"; c.fill();
+  c.strokeStyle = "#ffd76a"; c.lineWidth = 1.2; c.stroke();
+  text(c, stage, 236, 608, 12.5, "#fff3d0", "center", "800");
+  text(c, "▸ " + objectiveFor(state), 322, 599, 14.5, "#f0d492", "left", "800");
+  text(c, state.message, 322, 619, 14.5, INK, "left", "400");
 }
 
 export function drawRoom(c, state, now, hoverId) {
   c.save();
   if (now < state.shakeUntil) c.translate(Math.sin(now / 18) * 5, 0);
   drawWallsAndFloor(c, now);
+  drawMoonlight(c, now);
   drawWindow(c, now);
   drawChart(c, state, now);
+  drawAstrolabe(c, now);
   drawClockAndShelves(c, state, now);
   drawSafe(c, state);
   drawDesk(c, state, now);
   drawDoor(c, state, now);
   drawFloorProps(c, state, now);
+  drawKeeperCat(c, now);
   drawShellGlints(c, state, now);
   drawRisingWater(c, state, now);
+  drawVignette(c);
   if (hoverId && !state.panel) {
     const h = HOTSPOTS.find((s) => s.id === hoverId);
     if (h) {

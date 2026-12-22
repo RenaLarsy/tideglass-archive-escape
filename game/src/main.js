@@ -223,7 +223,7 @@ function frame(now) {
   else if (state.panel === "note") panelButtons = drawNotePanel(ctx);
   else if (state.panel === "chart") panelButtons = drawChartPanel(ctx, state);
   else if (state.panel === "journal") panelButtons = drawJournalPanel(ctx, state);
-  else if (state.flags.escaped) panelButtons = drawWinOverlay(ctx, state);
+  else if (state.flags.escaped) panelButtons = drawWinOverlay(ctx, state, now);
   requestAnimationFrame(frame);
 }
 announce();

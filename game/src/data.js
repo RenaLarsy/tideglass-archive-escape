@@ -32,6 +32,7 @@ export const SHELLS = [
 // Clickable rectangles in room coordinates. Panels add their own buttons.
 export const HOTSPOTS = [
   { id: "window",  x: 228, y: 104, w: 196, h: 232, label: "Rain window" },
+  { id: "astrolabe", x: 426, y: 192, w: 72, h: 144, label: "Brass astrolabe" },
   { id: "chart",   x: 500, y: 96,  w: 212, h: 218, label: "Tide chart" },
   { id: "clock",   x: 736, y: 92,  w: 96,  h: 118, label: "Stopped clock" },
   { id: "books",   x: 856, y: 104, w: 168, h: 268, label: "Archive shelves" },
@@ -76,5 +77,6 @@ export const JOURNAL = {
   chart: "Through the lens the tide chart glows 4 · 1 · 9 · 2 — a clue in plain sight.",
   safe: "Lock 2 open: the keypad safe held a winding crank and a moon medal.",
   clock: "Wound the stopped clock; its hands point at a painted star.",
+  astrolabe: "Under the astrolabe M. scratched: “the room reads in the order it teaches you.”",
   escaped: "Wave, moon, star. The dial door opened onto morning air.",
 };
