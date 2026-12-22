@@ -8,11 +8,12 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1418; }
   #room { position: fixed; inset: 0; margin: auto; display: block; touch-action: none; cursor: pointer;
           width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); }
+  #room:focus-visible { outline: 3px solid #ffd76a; outline-offset: -3px; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
-<canvas id="room" aria-label="The Tideglass Archive escape room: click objects in the room, use inventory items, open three chained locks, find five hidden tide shells, read the brass astrolabe and the journal with J, mind Miso the cat on the tea crates, and escape before the tide rises"></canvas>
+<canvas id="room" tabindex="0" aria-label="The Tideglass Archive escape room: click objects in the room, or Tab through its twelve hotspots and press Enter, hold inventory items with keys 1 to 6, open three chained locks (drawer, keypad safe, symbol dials), find five hidden tide shells, read the brass astrolabe and the journal with J, ask a hint with H once stalled, mind Miso the cat on the tea crates, and escape before the tide rises"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
 <script type="module" src="./src/main.js"></script>
 </body>

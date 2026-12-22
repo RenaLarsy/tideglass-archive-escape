@@ -6,7 +6,7 @@
 // vignette. All vector shapes; no image files.
 
 import { DIAL_SYMBOLS, HOTSPOTS, ITEMS, SHELLS } from "./data.js";
-import { hintReady, objectiveFor, tideLevel } from "./puzzles.js";
+import { currentLockLabel, hintReady, lockChainState, objectiveFor, tideLevel } from "./puzzles.js";
 
 const INK = "#e8dcc0", DIM = "#9db3ad", BRASS = "#d9a441";
 
@@ -27,10 +27,13 @@ function text(c, s, x, y, size, color = INK, align = "left", weight = "600") {
   c.textAlign = align; c.textBaseline = "middle";
   c.fillText(s, x, y);
 }
+// Brass name-plaques label every lock and clue. They sit ABOVE their prop,
+// never at floor level: the rising water and message bar used to swallow
+// the safe and door plaques whole, so a shrunk cover lost two of its locks.
 function plaque(c, s, x, y, w) {
-  rr(c, x, y, w, 24, 6); c.fillStyle = "rgba(8,20,24,.82)"; c.fill();
-  c.strokeStyle = "rgba(217,164,65,.55)"; c.lineWidth = 1; c.stroke();
-  text(c, s, x + w / 2, y + 13, 13, "#f0d492", "center", "700");
+  rr(c, x, y, w, 26, 6); c.fillStyle = "rgba(8,20,24,.88)"; c.fill();
+  c.strokeStyle = "rgba(255,215,106,.75)"; c.lineWidth = 1.4; c.stroke();
+  text(c, s, x + w / 2, y + 14, 13.5, "#ffe9b0", "center", "800");
 }
 
 export function drawSymbol(c, name, x, y, s, color = BRASS) {
@@ -313,8 +316,15 @@ function drawSafe(c, state) {
   box(c, 196, 392, 176, 162, "#26343a", "#0d161a");
   box(c, 208, 404, 152, 138, state.flags.safeOpen ? "#101c20" : "#2f424a", "#57666c");
   if (state.flags.safeOpen) {
-    text(c, "OPEN", 284, 448, 24, "#7fd8c9", "center", "800");
-    text(c, "crank + medal taken", 284, 482, 13, DIM, "center", "400");
+    // open safe keeps its story: the code that opened it, and the pale
+    // outlines where the crank and moon medal sat before you took them
+    text(c, "OPEN ✓", 284, 434, 25, "#7fd8c9", "center", "800");
+    text(c, "code 4 · 1 · 9 · 2", 284, 462, 15, "#aef2e8", "center", "800");
+    c.strokeStyle = "rgba(157,179,173,.45)"; c.lineWidth = 1.6; c.setLineDash([5, 4]);
+    c.strokeRect(232, 482, 44, 40); c.strokeRect(292, 482, 44, 40); c.setLineDash([]);
+    text(c, "crank", 254, 503, 11, DIM, "center", "700");
+    text(c, "medal", 314, 503, 11, DIM, "center", "700");
+    text(c, "both taken → inventory", 284, 534, 11.5, DIM, "center", "400");
   } else {
     // keypad grid on the safe door
     for (let r = 0; r < 4; r++) for (let col = 0; col < 3; col++) {
@@ -325,7 +335,7 @@ function drawSafe(c, state) {
     }
     c.fillStyle = "#57e6d9"; c.beginPath(); c.arc(226, 420, 5, 0, Math.PI * 2); c.fill();
   }
-  plaque(c, "LOCK 2 · KEYPAD SAFE", 196, 560, 176);
+  plaque(c, state.flags.safeOpen ? "LOCK 2 · SAFE OPEN ✓" : "LOCK 2 · KEYPAD SAFE", 188, 358, 192);
 }
 
 function drawDesk(c, state, t) {
@@ -372,20 +382,29 @@ function drawDoor(c, state, t) {
     box(c, 1056, 106, 156, 442, "#4a3420", "#241708");
     for (const x of [1082, 1118, 1154, 1190]) box(c, x, 106, 4, 442, "rgba(0,0,0,.35)");
     box(c, 1056, 196, 156, 16, "#33240f"); box(c, 1056, 428, 156, 16, "#33240f");
-    // three symbol dials on the door itself
+    // Three symbol dials on the door itself, numbered in teaching order.
+    // The header names where each symbol is learned — chart, medal, clock —
+    // never the symbols themselves: the door must not spoil its own answer.
+    rr(c, 1040, 238, 188, 27, 7); c.fillStyle = "rgba(8,20,24,.85)"; c.fill();
+    c.strokeStyle = "rgba(255,215,106,.6)"; c.lineWidth = 1.3; c.stroke();
+    text(c, "CHART → MEDAL → CLOCK", 1134, 252, 14, "#ffe9b0", "center", "800");
     state.dials.forEach((d, i) => {
-      const x = 1092 + i * 44, y = 300;
-      c.fillStyle = "#16242a"; c.beginPath(); c.arc(x, y, 20, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = BRASS; c.lineWidth = 2.5; c.stroke();
-      drawSymbol(c, DIAL_SYMBOLS[d], x, y, 26);
+      const x = 1090 + i * 44, y = 306;
+      c.fillStyle = "#101c22"; c.beginPath(); c.arc(x, y, 23, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#ffd76a"; c.lineWidth = 3; c.stroke();
+      drawSymbol(c, DIAL_SYMBOLS[d], x, y, 32);
+      c.fillStyle = "#26343a"; c.beginPath(); c.arc(x, y - 36, 11, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = BRASS; c.lineWidth = 1.6; c.stroke();
+      text(c, String(i + 1), x, y - 35, 12, "#f0d492", "center", "800");
     });
-    text(c, "WAVE · MOON · STAR ?", 1134, 262, 13, "rgba(232,220,192,.75)", "center", "700");
-    // lever
+    // lever, labelled so its job reads at a glance
     c.strokeStyle = BRASS; c.lineWidth = 6; c.lineCap = "round";
-    c.beginPath(); c.moveTo(1134, 386); c.lineTo(1166, 348); c.stroke();
-    c.fillStyle = "#a83a2e"; c.beginPath(); c.arc(1168, 346, 11, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(1134, 400); c.lineTo(1166, 360); c.stroke();
+    c.fillStyle = "#c8452c"; c.beginPath(); c.arc(1168, 358, 12, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#ffe9b0"; c.lineWidth = 1.6; c.stroke();
+    text(c, "LEVER", 1108, 392, 12.5, "rgba(255,233,176,.9)", "center", "800");
   }
-  plaque(c, open ? "ESCAPED!" : "LOCK 3 · DIAL DOOR", 1046, 556, 176);
+  plaque(c, open ? "ESCAPED!" : "LOCK 3 · DIAL DOOR", 1046, 64, 176);
 }
 
 // The keeper's brass astrolabe hangs between window and chart, its inner
@@ -542,29 +561,29 @@ export function drawItemIcon(c, item, x, y, s) {
   }
 }
 
-function drawHud(c, state, now) {
-  box(c, 0, 0, 1280, 58, "rgba(6,16,20,.92)");
+// Top bar: title, the lock chain with the CURRENT lock lit gold (open ones
+// green, later ones dim), shell count, tide threat as meter + percent, clock.
+export function drawLockChainHud(c, state, now) {
+  box(c, 0, 0, 1280, 58, "rgba(6,16,20,.94)");
   // Title block: subtitle sits UNDER the title, never beside it.
-  text(c, "THE TIDEGLASS ARCHIVE", 20, 20, 21, "#f0d492", "left", "800");
+  text(c, "THE TIDEGLASS ARCHIVE", 20, 20, 22, "#f0d492", "left", "800");
   text(c, "one room · three chained locks · five hidden shells", 21, 43, 12.5, DIM, "left", "400");
   // The lock chain, arrows explicit: 1 drawer -> 2 keypad -> 3 dials.
-  const locks = [
-    ["1 DRAWER", state.flags.drawerOpen],
-    ["2 KEYPAD", state.flags.safeOpen],
-    ["3 DIALS", state.flags.escaped],
-  ];
-  locks.forEach(([label, done], i) => {
+  lockChainState(state).forEach((lock, i) => {
     const x = 392 + i * 132;
-    rr(c, x, 12, 112, 34, 8);
-    c.fillStyle = done ? "rgba(46,125,90,.85)" : "rgba(38,52,58,.9)"; c.fill();
-    c.strokeStyle = done ? "#7fd8a9" : "rgba(217,164,65,.6)"; c.lineWidth = 1.5; c.stroke();
-    text(c, (done ? "✓ " : "▣ ") + label, x + 56, 30, 14, INK, "center", "800");
+    rr(c, x, 11, 112, 36, 8);
+    c.fillStyle = lock.done ? "rgba(46,125,90,.9)"
+      : lock.current ? "rgba(122,92,48,.98)" : "rgba(38,52,58,.9)"; c.fill();
+    c.strokeStyle = lock.done ? "#7fd8a9" : lock.current ? "#ffd76a" : "rgba(217,164,65,.45)";
+    c.lineWidth = lock.current ? 2.6 : 1.5; c.stroke();
+    text(c, (lock.done ? "✓ " : lock.current ? "▶ " : "▣ ") + lock.pill,
+      x + 56, 30, 14.5, lock.current ? "#fff3d0" : INK, "center", "800");
     if (i < 2) text(c, "➜", x + 122, 30, 15, "#f0d492", "center", "800");
   });
   // Shell counter, tide-rises meter, clock.
   drawSymbol(c, "shell", 800, 28, 24, "#f4d9a0");
   text(c, `${state.shells.length}/5 shells`, 818, 30, 14.5, INK, "left", "800");
-  text(c, "TIDE RISES", 928, 18, 10.5, "#aef2e8", "left", "800");
+  text(c, `TIDE RISES ↑ ${Math.round(tideLevel(state, now) * 100)}%`, 928, 18, 11.5, "#aef2e8", "left", "800");
   rr(c, 928, 28, 150, 13, 6);
   c.fillStyle = "rgba(28,44,50,.95)"; c.fill();
   c.strokeStyle = "rgba(87,230,217,.55)"; c.lineWidth = 1.2; c.stroke();
@@ -602,8 +621,13 @@ function drawInventory(c, state, now) {
     c.strokeStyle = item && state.selected === item ? "#ffd76a" : "rgba(157,179,173,.4)";
     c.lineWidth = item && state.selected === item ? 3 : 1.5; c.stroke();
     if (item) {
-      drawItemIcon(c, item, x + 40, y + 26, 34);
-      text(c, ITEMS[item].name, x + 40, y + 54, 11.5, INK, "center", "700");
+      drawItemIcon(c, item, x + 40, y + 25, 38);
+      text(c, ITEMS[item].name, x + 40, y + 54, 12.5, INK, "center", "800");
+      // number badge: keys 1-6 hold this item, said on the slot itself
+      c.fillStyle = state.selected === item ? "#ffd76a" : "rgba(38,52,58,.95)";
+      c.beginPath(); c.arc(x + 13, y + 13, 10, 0, Math.PI * 2); c.fill();
+      text(c, String(i + 1), x + 13, y + 14, 11, state.selected === item ? "#3a2a08" : "#f0d492", "center", "800");
+      if (state.selected === item) text(c, "IN HAND", x + 58, y + 13, 9.5, "#ffd76a", "center", "800");
     } else {
       text(c, "·", x + 40, y + 32, 20, "rgba(157,179,173,.35)", "center", "400");
     }
@@ -628,21 +652,28 @@ function drawInventory(c, state, now) {
   text(c, "R restart · Esc close", 1196, 694, 10.5, DIM, "center", "400");
 }
 
-function drawMessage(c, state) {
-  rr(c, 150, 584, 980, 46, 10);
-  c.fillStyle = "rgba(6,16,20,.88)"; c.fill();
-  c.strokeStyle = "rgba(217,164,65,.45)"; c.stroke();
-  // A brass pill names the lock you are working on, so the objective reads
-  // at a glance even shrunk: LOCK 1, then 2, then 3, then the morning.
-  const stage = state.flags.escaped ? "ESCAPED"
-    : state.flags.safeOpen ? "LOCK 3 · DIALS"
-    : state.flags.drawerOpen ? "LOCK 2 · KEYPAD" : "LOCK 1 · DRAWER";
-  rr(c, 162, 593, 148, 28, 14);
-  c.fillStyle = state.flags.escaped ? "rgba(46,125,90,.9)" : "rgba(122,92,48,.92)"; c.fill();
-  c.strokeStyle = "#ffd76a"; c.lineWidth = 1.2; c.stroke();
-  text(c, stage, 236, 608, 12.5, "#fff3d0", "center", "800");
-  text(c, "▸ " + objectiveFor(state), 322, 599, 14.5, "#f0d492", "left", "800");
-  text(c, state.message, 322, 619, 14.5, INK, "left", "400");
+// Objective bar: a brass pill names the current lock, the objective line
+// says the next job, and the message reports what just happened. Text
+// shrinks to fit rather than spilling past the bar on long discoveries.
+export function drawObjectiveBar(c, state) {
+  rr(c, 150, 582, 980, 48, 10);
+  c.fillStyle = "rgba(6,16,20,.92)"; c.fill();
+  c.strokeStyle = "rgba(255,215,106,.55)"; c.lineWidth = 1.6; c.stroke();
+  rr(c, 162, 592, 156, 29, 14);
+  c.fillStyle = state.flags.escaped ? "rgba(46,125,90,.92)" : "rgba(122,92,48,.95)"; c.fill();
+  c.strokeStyle = "#ffd76a"; c.lineWidth = 1.4; c.stroke();
+  text(c, currentLockLabel(state), 240, 607, 13, "#fff3d0", "center", "800");
+  const fit = (s, y, size, color, weight) => {
+    let px = size;
+    c.font = `${weight} ${px}px Georgia, 'Times New Roman', serif`;
+    while (c.measureText(s).width > 792 && px > 11) {
+      px -= 0.5;
+      c.font = `${weight} ${px}px Georgia, 'Times New Roman', serif`;
+    }
+    text(c, s, 330, y, px, color, "left", weight);
+  };
+  fit("▸ " + objectiveFor(state), 598, 16, "#ffe9b0", "800");
+  fit(state.message, 619, 15, INK, "600");
 }
 
 export function drawRoom(c, state, now, hoverId) {
@@ -671,7 +702,7 @@ export function drawRoom(c, state, now, hoverId) {
     }
   }
   c.restore();
-  drawHud(c, state, now);
-  drawMessage(c, state);
+  drawLockChainHud(c, state, now);
+  drawObjectiveBar(c, state);
   drawInventory(c, state, now);
 }

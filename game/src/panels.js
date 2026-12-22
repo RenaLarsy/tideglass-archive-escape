@@ -56,8 +56,10 @@ export function drawKeypadPanel(c, state) {
 export function drawDialPanel(c, state) {
   const x = 250, y = 118, w = 780, h = 446;
   const buttons = [panelShell(c, x, y, w, h, "THE DIAL DOOR — LOCK 3")];
-  text(c, "three symbols, in the order the room taught them · click a dial to turn it",
-    x + w / 2, y + 66, 15, "#9db3ad", "center", "400");
+  text(c, "three symbols, in the order the room taught them",
+    x + w / 2, y + 62, 16, "#e8dcc0", "center", "700");
+  text(c, "click a dial to turn it · Tab chooses · ↑↓ turns · Enter pulls the lever",
+    x + w / 2, y + 84, 13, "#9db3ad", "center", "400");
   state.dials.forEach((d, i) => {
     const cx = x + 170 + i * 220, cy = y + 208;
     c.fillStyle = "#0d1c22"; c.beginPath(); c.arc(cx, cy, 86, 0, Math.PI * 2); c.fill();
@@ -142,7 +144,14 @@ export function drawChartPanel(c, state) {
   } else {
     text(c, "a pale stretch of line begs for blue glass…", x + w / 2, y + 318, 16, "#6b6248", "center", "400");
   }
-  text(c, `tide shells found: ${state.shells.length} of 5 · journal: press J`, x + w / 2, y + h - 28, 13.5, "#9db3ad", "center", "400");
+  // the chain this clue feeds, named under the chart so the panel alone
+  // tells the story: lens reveals digits, digits open the keypad safe
+  text(c, state.flags.chartRevealed
+    ? "lens → digits 4·1·9·2 → LOCK 2 keypad safe"
+    : "hold the tide lens to this chart to read what the tide hid",
+    x + w / 2, y + h - 40, 15, "#ffe9b0", "center", "800");
+  text(c, `tide shells found: ${state.shells.length} of 5 · journal: press J · Esc closes`,
+    x + w / 2, y + h - 18, 12.5, "#9db3ad", "center", "400");
   return buttons;
 }
 
@@ -229,20 +238,29 @@ export function drawWinOverlay(c, state, now = 0) {
   drawSymbol(c, "wave", 452, 214, 40, "#0a4a52");
   drawSymbol(c, "moon", 640, 196, 38, "#7a4a12");
   drawSymbol(c, "star", 828, 214, 40, "#7a4a12");
-  text(c, "YOU ESCAPED THE ARCHIVE", 640, 314, 29, "#ffe9b0", "center", "800");
-  text(c, "wave · moon · star — the room read in the order it taught you", 640, 340, 14, "#9db3ad", "center", "400");
+  text(c, "YOU ESCAPED THE ARCHIVE", 640, 310, 30, "#ffe9b0", "center", "800");
+  text(c, "wave · moon · star — the room read in the order it taught you", 640, 334, 14, "#9db3ad", "center", "400");
+  // the whole chain, closed: three green chips recap how the room fell
+  ["✓ 1 DRAWER", "✓ 2 KEYPAD", "✓ 3 DIALS"].forEach((label, i) => {
+    const cx = 640 + (i - 1) * 172;
+    rr(c, cx - 78, 348, 156, 28, 8);
+    c.fillStyle = "rgba(46,125,90,.9)"; c.fill();
+    c.strokeStyle = "#7fd8a9"; c.lineWidth = 1.6; c.stroke();
+    text(c, label, cx, 363, 14, "#eafff2", "center", "800");
+    if (i < 2) text(c, "➜", cx + 86, 363, 14, "#f0d492", "center", "800");
+  });
   // the grade, big: S/A/B/C from time, moves, hints and shells
   c.fillStyle = grade === "S" ? "#ffd76a" : grade === "A" ? "#7fd8a9" : "#e8dcc0";
-  c.beginPath(); c.arc(452, 402, 44, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(452, 418, 38, 0, Math.PI * 2); c.fill();
   c.strokeStyle = "#7a4a12"; c.lineWidth = 3; c.stroke();
-  text(c, grade, 452, 406, 54, "#3a2a08", "center", "800");
-  text(c, "ESCAPE GRADE", 452, 460, 12.5, "#9db3ad", "center", "800");
-  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 712, 378, 18, "#e8dcc0", "center", "600");
-  text(c, `score ${score} — fast, clean, shell-rich escapes grade S`, 712, 404, 14.5, "#9db3ad", "center", "400");
+  text(c, grade, 452, 422, 48, "#3a2a08", "center", "800");
+  text(c, "ESCAPE GRADE", 452, 466, 12.5, "#9db3ad", "center", "800");
+  text(c, `time ${clock} · moves ${state.moves} · hints ${state.hintsUsed}`, 712, 394, 18, "#e8dcc0", "center", "600");
+  text(c, `score ${score} — fast, clean, shell-rich escapes grade S`, 712, 418, 14.5, "#9db3ad", "center", "400");
   for (let i = 0; i < 5; i++) {
-    drawSymbol(c, "shell", 608 + i * 52, 436, 36, i < state.shells.length ? "#f4d9a0" : "rgba(157,179,173,.30)");
+    drawSymbol(c, "shell", 608 + i * 52, 444, 34, i < state.shells.length ? "#f4d9a0" : "rgba(157,179,173,.30)");
   }
-  text(c, `tide shells ${state.shells.length} of 5`, 712, 462, 14, "#f0d492", "center", "700");
+  text(c, `tide shells ${state.shells.length} of 5`, 712, 466, 14, "#f0d492", "center", "700");
   rr(c, 520, 478, 240, 44, 10);
   c.fillStyle = "#2e6f4e"; c.fill(); c.strokeStyle = "#7fd8a9"; c.lineWidth = 2; c.stroke();
   text(c, "PLAY AGAIN (R)", 640, 501, 17, "#eafff2", "center", "800");

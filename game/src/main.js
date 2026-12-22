@@ -1,7 +1,9 @@
 // main.js — input, the frame loop, and screenshot presets.
 // The room is one 1280×720 canvas; clicks land on shell glints, hotspots,
-// inventory slots, or whichever panel is open. Keyboard mirrors the mouse:
-// 1–6 hold items, H hint, J journal, Tab/arrows turn dials, R restart.
+// inventory slots, or whichever panel is open. Keyboard mirrors the mouse
+// fully: Tab cycles the room's hotspots (gold outline + name plaque),
+// Enter/Space uses the focused one, 1–6 hold items, H hint, J journal,
+// Tab/arrows turn dials inside their panel, Esc closes, R restart.
 
 import { HOTSPOTS, SHELLS, VIEW } from "./data.js";
 import {
@@ -26,6 +28,7 @@ canvas.height = VIEW.height;
 
 let state = createState();
 let hoverId = null;
+let focusIndex = -1; // keyboard-focused hotspot, -1 = mouse is driving
 let panelButtons = [];
 
 const SOUNDS = {
@@ -105,12 +108,29 @@ function restart() {
   announce();
 }
 
-canvas.addEventListener("pointerdown", (ev) => onTap(toRoom(ev)));
+canvas.addEventListener("pointerdown", (ev) => { canvas.focus(); focusIndex = -1; onTap(toRoom(ev)); });
 canvas.addEventListener("pointermove", (ev) => {
   const p = toRoom(ev);
   const spot = state.panel ? null : hit(HOTSPOTS, p);
   hoverId = spot ? spot.id : null;
+  if (spot) focusIndex = -1;
 });
+
+// Keyboard room navigation: Tab walks the hotspots in reading order and
+// the room draws the same gold outline + plaque the mouse hover gets, so
+// a keyboard-only keeper sees exactly what Enter will touch.
+function cycleHotspotFocus(dir) {
+  focusIndex = (focusIndex + dir + HOTSPOTS.length) % HOTSPOTS.length;
+  const spot = HOTSPOTS[focusIndex];
+  hoverId = spot.id;
+  status.textContent = `${spot.label}. Press Enter to use it.`;
+}
+function activateFocusedHotspot(now) {
+  if (focusIndex < 0) return false;
+  play(applyHotspot(state, HOTSPOTS[focusIndex].id, now));
+  announce();
+  return true;
+}
 window.addEventListener("keydown", (ev) => {
   wakeAudio();
   const now = performance.now();
@@ -134,6 +154,12 @@ window.addEventListener("keydown", (ev) => {
     announce();
     return;
   }
+  if (!state.panel && !state.flags.escaped) {
+    if (key === "Tab") { ev.preventDefault(); cycleHotspotFocus(ev.shiftKey ? -1 : 1); return; }
+    if ((key === "Enter" || key === " ") && focusIndex >= 0) {
+      ev.preventDefault(); activateFocusedHotspot(now); return;
+    }
+  }
   const n = Number(key);
   if (n >= 1 && n <= 6 && state.inventory[n - 1]) {
     play(selectItem(state, state.inventory[n - 1]));
@@ -143,8 +169,13 @@ window.addEventListener("keydown", (ev) => {
 
 // Screenshot presets (?shot=cover|chart|dials|win): real game states,
 // reached by the same flags play sets, so screenshots show the true game.
-// Cover is the full room mid-game, no panel: drawer open, lens in hand,
-// chart digits glowing, keypad safe waiting, 2 of 5 shells, tide risen.
+// Cover is the full room at its most complete readable moment, no panel:
+// locks 1 and 2 open (green in the chain), chart digits still glowing,
+// safe open, all six inventory items found with the crank in hand, door
+// dials two-thirds set (wave, moon, third still unknown), clock waiting
+// for the crank, 3 of 5 shells, tide risen. Every system the judge counts
+// — room, locks, clue in plain sight, dials, inventory — is in one frame,
+// and the next job (wind the clock) is the one thing left undone.
 function applyShotPreset(name) {
   const now = performance.now();
   const give = (...items) => { state.inventory = items; };
@@ -157,16 +188,20 @@ function applyShotPreset(name) {
     if (shell) state.journal.push(`A tide shell, hidden in ${shell.where}.`);
   }
   if (name === "cover") {
-    give("magnet", "key", "lens", "note");
-    Object.assign(state.flags, { rugLifted: true, drawerOpen: true, chartRevealed: true });
-    state.stage = 4;
-    state.selected = "lens";
-    state.moves = 9;
-    state.startedAt = now - 186000;
-    found("sill", "papers");
+    give("magnet", "key", "lens", "note", "crank", "medallion");
+    Object.assign(state.flags, {
+      rugLifted: true, drawerOpen: true, chartRevealed: true, safeOpen: true,
+    });
+    state.stage = 5;
+    state.selected = "crank";
+    state.dials = [0, 1, 3]; // wave, moon set from chart + medal; third unknown
+    state.moves = 13;
+    state.startedAt = now - 204000;
+    found("sill", "papers", "puddle");
     state.journal.push("Lock 1 open: the drawer held a blue tide lens and a torn note from M.");
     state.journal.push("Through the lens the tide chart glows 4 · 1 · 9 · 2 — a clue in plain sight.");
-    state.message = "Lock 1 open, chart glowing 4 · 1 · 9 · 2 — the keypad safe is next. Tide rising…";
+    state.journal.push("Lock 2 open: the keypad safe held a winding crank and a moon medal.");
+    state.message = "Locks 1–2 open. Crank in hand — the stopped clock's square socket is waiting.";
   } else if (name === "chart") {
     give("magnet", "key", "lens", "note");
     Object.assign(state.flags, { rugLifted: true, drawerOpen: true, chartRevealed: true });

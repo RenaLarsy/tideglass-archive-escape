@@ -20,11 +20,17 @@ next lock's key, and the water climbs the floorboards while you work:
    symbols each — 216 combinations, one story.
 
 Everything is in a single frame: the room, its clue, its keypad and dials,
-the rising tide, and an inventory shelf along the bottom. Click objects,
-hold items from the inventory (or keys 1–6), type the keypad, turn the
-dials (Tab + arrows), and pull the lever. A hint wakes only once the room
-has stalled. Press **J** for the keeper's journal, which logs every
-discovery in order.
+the rising tide, and an inventory shelf along the bottom. Click objects —
+or play keyboard-only: **Tab** walks the twelve hotspots with a gold
+outline and name plaque, **Enter** uses the focused one, keys **1–6** hold
+inventory items (numbered on their slots), the keypad takes typed digits,
+and the dials turn with Tab + arrows before Enter pulls the lever. A hint
+wakes only once the room has stalled. Press **J** for the keeper's journal,
+which logs every discovery in order. The HUD lock chain lights the current
+lock gold and finished ones green, the tide meter reads as a percentage,
+and every lock wears its name plaque above the flood line — the door's
+header says where its symbols are learned (chart → medal → clock), never
+what they are.
 
 ## Depth, counted honestly
 

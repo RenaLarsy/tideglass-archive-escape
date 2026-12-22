@@ -62,7 +62,7 @@ export const OBJECTIVES = [
   "A brass key. Somewhere in this room is its lock.",
   "The drawer held a lens and a note. The note mentions the tide.",
   "Numbers glow on the chart. A keypad in this room is listening.",
-  "The safe gave up a crank and a moon medal.",
+  "Safe open: crank + moon medal. Wind the stopped clock — it knows symbol three.",
   "The clock is ticking again — and it pointed at something.",
   "You know the door's three symbols now. Set them and pull.",
   "Out. The archive keeps its secrets; you keep the morning.",

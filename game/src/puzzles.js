@@ -43,6 +43,23 @@ function take(state, item) {
 }
 
 export function objectiveFor(state) { return OBJECTIVES[state.stage]; }
+
+// The three locks as the HUD and objective bar read them: which are open,
+// and which one the room is asking for next. One source of truth, so the
+// top chain, the door plaques and the message pill can never disagree.
+export function lockChainState(state) {
+  const locks = [
+    { id: "drawer", pill: "1 DRAWER", bar: "LOCK 1 · DRAWER", done: state.flags.drawerOpen },
+    { id: "keypad", pill: "2 KEYPAD", bar: "LOCK 2 · KEYPAD", done: state.flags.safeOpen },
+    { id: "dials", pill: "3 DIALS", bar: "LOCK 3 · DIALS", done: state.flags.escaped },
+  ];
+  const current = locks.findIndex((lock) => !lock.done);
+  return locks.map((lock, i) => ({ ...lock, current: i === current }));
+}
+export function currentLockLabel(state) {
+  if (state.flags.escaped) return "ESCAPED";
+  return lockChainState(state).find((lock) => lock.current)?.bar ?? "ESCAPED";
+}
 export function hintReady(state, now) {
   return !state.flags.escaped && now - state.lastProgressAt > 20000;
 }
